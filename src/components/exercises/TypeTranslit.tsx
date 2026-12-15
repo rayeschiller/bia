@@ -2,15 +2,16 @@
 
 import { useId, useImperativeHandle, useState } from "react";
 import { SpeakerButton } from "@/components/ui/SpeakerButton";
+import { useVocabulary } from "@/components/lesson/Vocabulary";
 import { checkTranslit } from "@/lib/check";
 import { cn } from "@/lib/cn";
-import { requireItem } from "@/lib/content";
 import { AnswerReveal } from "./AnswerReveal";
 import { ExerciseHeader } from "./ExerciseHeader";
 import type { ExerciseProps } from "./types";
 
 /** See English (and hear it), type the Finglish. Enter submits via the player's Check. */
 export function TypeTranslit({ exercise, isNew, audioRate, onReadyChange, onAnswer, ref }: ExerciseProps) {
+  const requireItem = useVocabulary();
   const item = requireItem(exercise.itemId!);
   const inputId = useId();
   const [value, setValue] = useState("");
@@ -18,7 +19,7 @@ export function TypeTranslit({ exercise, isNew, audioRate, onReadyChange, onAnsw
 
   const check = () => {
     if (verdict || !value.trim()) return;
-    const r = checkTranslit(value, item);
+    const r = checkTranslit(value, item, !item.exact);
     setVerdict(!r.correct ? "wrong" : r.typo ? "typo" : "right");
     onAnswer({
       correct: r.correct,

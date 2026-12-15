@@ -16,7 +16,7 @@ describe("unit progression", () => {
   });
 
   it("keeps the next unit locked until every lesson in the current unit is complete", () => {
-    expect(units.map(({ id }) => id)).toEqual([
+    expect(units.slice(0, 7).map(({ id }) => id)).toEqual([
       "greetings", "family", "food", "numbers", "at-the-table", "feelings", "celebrations",
     ]);
 

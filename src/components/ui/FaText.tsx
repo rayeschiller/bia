@@ -1,4 +1,7 @@
+"use client";
+
 import type { ElementType } from "react";
+import { usePersianScript } from "@/lib/script-preference";
 import { cn } from "@/lib/cn";
 
 export type FaTextSize = "sm" | "md" | "lg" | "xl" | "2xl";
@@ -46,16 +49,17 @@ export function FaText({
   as: Tag = "span",
   className,
 }: FaTextProps) {
-  const withTranslit = Boolean(translit) && showTranslit;
+  const [showScript] = usePersianScript();
+  const withTranslit = Boolean(translit) && (showTranslit || !showScript);
   return (
     <Tag className={cn("inline-flex flex-col items-center", className)}>
-      <bdi
+      {(showScript || !translit) && <bdi
         dir="rtl"
         lang="fa"
         className={cn("font-persian leading-[1.6] font-semibold", faSizes[size])}
       >
         {fa}
-      </bdi>
+      </bdi>}
       {withTranslit && (
         <span dir="ltr" lang="fa-Latn" className={cn("font-bold text-ink", translitSizes[size])}>
           {translit}

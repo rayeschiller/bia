@@ -2,6 +2,8 @@
 
 Mobile-first web app for learning conversational Farsi (Next.js App Router, TypeScript, Tailwind v4).
 
+Units 1–5 are free. Read the [Stripe and reminder setup](docs/launch-setup.md) before enabling sales. A missing payment configuration leaves the free lessons available and checkout disabled.
+
 ```bash
 npm install
 npm run dev     # http://localhost:3000

@@ -1,0 +1,16 @@
+.env*
+.git
+.next
+.vercel
+node_modules
+*.pem
+*.key
+*.tsbuildinfo
+*.toml
+.claude
+.codex
+docs
+scripts
+*.md
+**/*.test.ts
+vitest.config.mts

@@ -1,12 +1,13 @@
-import type { Exercise, Lesson, Unit } from "./types";
+import type { Exercise, Lesson } from "./types";
+import type { PathUnit } from "./course";
 
 export type UnitState = "done" | "current" | "locked";
 
-export function firstIncompleteUnit(units: Unit[], completed: ReadonlySet<string>): number {
+export function firstIncompleteUnit(units: PathUnit[], completed: ReadonlySet<string>): number {
   return units.findIndex((unit) => unit.lessons.some((lesson) => !completed.has(lesson.id)));
 }
 
-export function unitState(unit: Unit, completed: ReadonlySet<string>, isCurrent: boolean): UnitState {
+export function unitState(unit: PathUnit, completed: ReadonlySet<string>, isCurrent: boolean): UnitState {
   if (unit.lessons.every((lesson) => completed.has(lesson.id))) return "done";
   return isCurrent ? "current" : "locked";
 }

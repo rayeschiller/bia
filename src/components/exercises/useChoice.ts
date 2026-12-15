@@ -1,7 +1,8 @@
 "use client";
 
 import { useImperativeHandle, useMemo, useState, type ReactNode, type Ref } from "react";
-import { requireItem, type Item } from "@/lib/content";
+import type { VocabularyItem as Item } from "@/lib/course";
+import { useVocabulary } from "@/components/lesson/Vocabulary";
 import { seededShuffle } from "@/lib/shuffle";
 import type { Exercise } from "@/lib/types";
 import type { OptionState } from "./OptionCard";
@@ -22,11 +23,12 @@ interface UseChoiceArgs {
  * and grades it when the player calls check().
  */
 export function useChoice({ exercise, seed, ref, onReadyChange, onAnswer, reveal }: UseChoiceArgs) {
+  const requireItem = useVocabulary();
   const target = requireItem(exercise.itemId!);
   const options = useMemo(() => {
     const ids = [exercise.itemId!, ...(exercise.distractorIds ?? []).slice(0, 3)];
     return seededShuffle(ids, seed).map(requireItem);
-  }, [exercise, seed]);
+  }, [exercise, seed, requireItem]);
   const [picked, setPicked] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
 

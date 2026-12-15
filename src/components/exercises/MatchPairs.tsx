@@ -3,7 +3,7 @@
 import { useImperativeHandle, useMemo, useRef, useState } from "react";
 import { FaText } from "@/components/ui/FaText";
 import { speak } from "@/lib/audio";
-import { requireItem } from "@/lib/content";
+import { useVocabulary } from "@/components/lesson/Vocabulary";
 import { seededShuffle } from "@/lib/shuffle";
 import { AnswerReveal } from "./AnswerReveal";
 import { ExerciseHeader } from "./ExerciseHeader";
@@ -15,7 +15,8 @@ const FLASH_MS = 450;
 
 /** Tap a Persian tile and its English partner. Correct pairs lock green; wrong ones flash coral. */
 export function MatchPairs({ exercise, showTranslit, seed, audioRate = 1, onReadyChange, onAnswer, ref }: ExerciseProps) {
-  const items = useMemo(() => (exercise.pairIds ?? []).map(requireItem), [exercise.pairIds]);
+  const requireItem = useVocabulary();
+  const items = useMemo(() => (exercise.pairIds ?? []).map(requireItem), [exercise.pairIds, requireItem]);
   const faCol = useMemo(() => seededShuffle(items, `${seed}:fa`), [items, seed]);
   const enCol = useMemo(() => seededShuffle(items, `${seed}:en`), [items, seed]);
   const [sel, setSel] = useState<{ side: Side; id: string } | null>(null);

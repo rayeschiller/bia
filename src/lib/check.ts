@@ -44,14 +44,14 @@ const squash = (s: string) => s.replace(/ /g, "");
  * Word breaks are not graded ("khoda hafez" == "khodâhâfez"). One-character
  * slips are forgiven for answers of 6+ characters, flagged as `typo`.
  */
-export function checkTranslit(input: string, item: Pick<Item, "translit" | "formal">): CheckResult {
+export function checkTranslit(input: string, item: Pick<Item, "translit" | "formal">, allowTypos = true): CheckResult {
   const got = squash(normalizeTranslit(input));
   if (!got) return { correct: false };
   const wanted = [item.translit, item.formal?.translit]
     .filter((t): t is string => Boolean(t))
     .map((t) => squash(normalizeTranslit(t)));
   if (wanted.includes(got)) return { correct: true };
-  const close = wanted.some((w) => w.length >= 6 && levenshtein(w, got) <= 1);
+  const close = allowTypos && wanted.some((w) => w.length >= 6 && levenshtein(w, got) <= 1);
   return close ? { correct: true, typo: true } : { correct: false };
 }
 

@@ -167,6 +167,14 @@
       "register": "both"
     },
     {
+      "id": "hal-e",
+      "fa": "حالِ",
+      "translit": "hâl-e",
+      "en": "state of (linked form)",
+      "register": "both",
+      "note": "The linking vowel -e joins hâl to the person whose wellbeing you ask about."
+    },
+    {
       "id": "shoma",
       "fa": "شما",
       "translit": "shomâ",
@@ -395,7 +403,8 @@
         "fa": "قربانت بروم",
         "translit": "ghorbânat beravam"
       },
-      "note": "Literally \"may I be sacrificed for you\". A warm, affectionate thanks or goodbye, used a lot with family and close friends (and by shopkeepers being sweet)."
+      "note": "Literally \"may I be sacrificed for you\". A warm, affectionate thanks or goodbye, used a lot with family and close friends (and by shopkeepers being sweet).",
+      "needsNativeCheck": true
     },
     {
       "id": "halet-chetore",
@@ -428,7 +437,7 @@
         "how are you"
       ],
       "wordIds": [
-        "hal",
+        "hal-e",
         "shoma",
         "chetore"
       ],
@@ -567,6 +576,17 @@
       "register": "both"
     },
     {
+      "id": "no-thanks",
+      "fa": "نه، مرسی",
+      "translit": "na mersi",
+      "en": "no thanks",
+      "wordIds": [
+        "na",
+        "mersi"
+      ],
+      "register": "colloquial"
+    },
+    {
       "id": "shab-bekheyr",
       "fa": "شب بخیر",
       "translit": "shab bekheyr",
@@ -595,7 +615,7 @@
             "mamnun",
             "lotfan",
             "felan",
-            "ghorbunet-beram"
+            "no-thanks"
           ],
           "exercises": [
             {
@@ -687,7 +707,7 @@
               "id": "greetings-1-ex-10",
               "type": "multiple_choice",
               "direction": "fa_to_en",
-              "itemId": "ghorbunet-beram",
+              "itemId": "no-thanks",
               "distractorIds": [
                 "salam",
                 "lotfan"
@@ -697,10 +717,10 @@
               "id": "greetings-1-ex-11",
               "type": "build_sentence",
               "direction": "en_to_fa",
-              "itemId": "ghorbunet-beram",
+              "itemId": "no-thanks",
               "distractorIds": [
                 "salam",
-                "mersi"
+                "lotfan"
               ]
             },
             {
@@ -847,7 +867,6 @@
           "title": "Nice to meet you",
           "newItemIds": [
             "esmet-chiye",
-            "esmam-maryame",
             "khoshbakhtam",
             "khosh-umadi",
             "sobh-bekheyr",
@@ -870,8 +889,8 @@
             {
               "id": "greetings-3-ex-02",
               "type": "multiple_choice",
-              "direction": "fa_to_en",
-              "itemId": "esmam-maryame",
+              "direction": "en_to_fa",
+              "itemId": "khoshbakhtam",
               "distractorIds": [
                 "khubam",
                 "esmet-chiye"

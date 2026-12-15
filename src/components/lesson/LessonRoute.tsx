@@ -1,19 +1,21 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { getLesson, getUnitForLesson, getUnits } from "@/lib/content";
+import type { PathUnit } from "@/lib/course";
+import type { Lesson } from "@/lib/types";
 import { firstIncompleteUnit, newItemExerciseIds, unitState } from "@/lib/lesson";
 import { useProgress } from "@/lib/progress";
+import { LessonPreview } from "./LessonPreview";
 import { LessonPlayer } from "./LessonPlayer";
 
-/** Client entry for /lesson/[lessonId]: looks up the lesson and plays it. */
-export function LessonRoute({ lessonId }: { lessonId: string }) {
-  const lesson = getLesson(lessonId)!;
+/** The server authorizes the lesson. Progress controls sequencing only. */
+export function LessonRoute({ lesson, units, tip }: { lesson: Lesson; units: PathUnit[]; tip?: string }) {
+  const lessonId = lesson.id;
   const { progress, completeLesson } = useProgress();
+  const [startedLesson, setStartedLesson] = useState<string | null>(null);
   const newIds = useMemo(() => newItemExerciseIds(lesson), [lesson]);
-  const units = getUnits();
-  const unit = getUnitForLesson(lessonId)!;
+  const unit = units.find((u) => u.lessons.some((l) => l.id === lessonId))!;
   const completed = new Set(progress.completedLessons);
   const current = units[firstIncompleteUnit(units, completed)];
 
@@ -27,6 +29,10 @@ export function LessonRoute({ lessonId }: { lessonId: string }) {
         </Link>
       </main>
     );
+  }
+
+  if (startedLesson !== lessonId) {
+    return <LessonPreview lesson={lesson} tip={tip} audioRate={progress.settings.audioRate} onStart={() => setStartedLesson(lessonId)} />;
   }
 
   return (

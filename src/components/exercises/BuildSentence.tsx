@@ -3,7 +3,8 @@
 import { useImperativeHandle, useMemo, useState } from "react";
 import { Tile, type TileState } from "@/components/ui/Tile";
 import { checkTiles } from "@/lib/check";
-import { isPhrase, requireItem } from "@/lib/content";
+import { isPhrase } from "@/lib/course";
+import { useVocabulary } from "@/components/lesson/Vocabulary";
 import { seededShuffle } from "@/lib/shuffle";
 import { AnswerReveal } from "./AnswerReveal";
 import { ExerciseHeader } from "./ExerciseHeader";
@@ -11,12 +12,13 @@ import type { ExerciseProps } from "./types";
 
 /** See English, tap Persian word tiles into an RTL answer row in the right order. */
 export function BuildSentence({ exercise, showTranslit, isNew, seed, onReadyChange, onAnswer, ref }: ExerciseProps) {
+  const requireItem = useVocabulary();
   const phrase = requireItem(exercise.itemId!);
   if (!isPhrase(phrase)) throw new Error(`build_sentence needs a phrase: ${phrase.id}`);
   // Bank slots are indexed so a word that appears twice still gets two tiles.
   const bank = useMemo(
     () => seededShuffle([...phrase.wordIds, ...(exercise.distractorIds ?? [])], seed).map(requireItem),
-    [phrase, exercise.distractorIds, seed],
+    [phrase, exercise.distractorIds, seed, requireItem],
   );
   const [answer, setAnswer] = useState<number[]>([]);
   const [verdict, setVerdict] = useState<null | boolean>(null);

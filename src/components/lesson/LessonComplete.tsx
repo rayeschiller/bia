@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { FaText } from "@/components/ui/FaText";
@@ -72,6 +73,9 @@ export function LessonComplete({ title, xp, accuracy, heading = "Lesson complete
         </div>
 
         {xp !== undefined && <SaveProgressNudge />}
+        <Link href="/settings#reminders" className="mb-3 inline-flex min-h-12 items-center font-extrabold text-primary underline underline-offset-4">
+          Set a daily practice reminder
+        </Link>
       </div>
 
       <Button onClick={onContinue} autoFocus>

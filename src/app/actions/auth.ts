@@ -5,7 +5,7 @@ import { isAuthConfigured, isSyncEnabled } from "@/lib/server/env";
 
 /** Only same-origin paths, so this can't be used as an open redirect. */
 const safePath = (path: unknown) =>
-  typeof path === "string" && path.startsWith("/") && !path.startsWith("//") ? path : "/";
+  path === "/settings" || path === "/unlock" ? path : "/";
 
 /** Starts Google sign-in, then returns the learner to `redirectTo`. */
 export async function signInWithGoogle(redirectTo: string): Promise<void> {

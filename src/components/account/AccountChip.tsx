@@ -5,6 +5,7 @@ import { signInWithGoogle } from "@/app/actions/auth";
 import { useAccount } from "@/lib/account";
 import { Avatar } from "./Avatar";
 import { GoogleG } from "./GoogleButton";
+import { useInstagram } from "./InstagramNotice";
 
 /**
  * Home top bar account control: a compact "Sign in" button when signed out
@@ -13,6 +14,7 @@ import { GoogleG } from "./GoogleButton";
  */
 export function AccountChip() {
   const { status, user } = useAccount();
+  const instagram = useInstagram();
 
   if (status === "signedIn" && user) {
     return (
@@ -26,7 +28,7 @@ export function AccountChip() {
     );
   }
 
-  if (status !== "signedOut") return null;
+  if (status !== "signedOut" || instagram) return null;
 
   return (
     <form action={signInWithGoogle.bind(null, "/")}>

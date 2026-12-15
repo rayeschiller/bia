@@ -66,6 +66,8 @@ words = [
     W("chetore", "چطوره", "chetore", "how is it?", "colloquial", ["how is"],
       formal=("چطور است", "chetor ast")),
     W("hal", "حال", "hâl", "state, how one is doing", "both", ["condition", "health"]),
+    W("hal-e", "حالِ", "hâl-e", "state of (linked form)", "both",
+      note="The linking vowel -e joins hâl to the person whose wellbeing you ask about."),
     W("shoma", "شما", "shomâ", "you (polite)", "both", ["you", "you (plural)"],
       note="The respectful \"you\" for elders, in-laws and strangers; also plural \"you all\"."),
     W("to", "تو", "to", "you (informal)", "both", ["you"],
@@ -112,7 +114,7 @@ phrases = [
       ["thanks, dear", "bye, dear", "may I be sacrificed for you"],
       formal=("قربانت بروم", "ghorbânat beravam"),
       note="Literally \"may I be sacrificed for you\". A warm, affectionate thanks or goodbye, "
-           "used a lot with family and close friends (and by shopkeepers being sweet)."),
+           "used a lot with family and close friends (and by shopkeepers being sweet).", check=True),
 
     P("halet-chetore", "حالت چطوره؟", "hâlet chetore", "how are you doing?",
       ["halet", "chetore"], "colloquial",
@@ -120,7 +122,7 @@ phrases = [
       formal=("حالتان چطور است؟", "hâletân chetor ast"),
       note="Friendly and informal, a little warmer than \"chetori?\"."),
     P("hal-e-shoma-chetore", "حال شما چطوره؟", "hâl-e shomâ chetore", "how are you? (polite)",
-      ["hal", "shoma", "chetore"], "colloquial",
+      ["hal-e", "shoma", "chetore"], "colloquial",
       ["how are you?", "how are you"],
       formal=("حال شما چطور است؟", "hâl-e shomâ chetor ast"),
       note="The respectful version for elders, in-laws and new people. Perfect for family dinners."),
@@ -155,6 +157,7 @@ phrases = [
            "Expect a round of ta'ârof (polite back-and-forth) after it."),
     P("sobh-bekheyr", "صبح بخیر", "sobh bekheyr", "good morning",
       ["sobh", "bekheyr"], "both"),
+    P("no-thanks", "نه، مرسی", "na mersi", "no thanks", ["na", "mersi"], "colloquial"),
     P("shab-bekheyr", "شب بخیر", "shab bekheyr", "good night",
       ["shab", "bekheyr"], "both",
       note="Said when leaving at night or going to bed, not as a hello."),
@@ -187,8 +190,8 @@ l1 = [
     ex(1, 7, TT, "salam", E2F),
     ex(1, 8, MC, "felan", F2E, ["salam", "lotfan"]),
     ex(1, 9, MP, pairs=["salam", "khoda-hafez", "mersi", "lotfan"]),
-    ex(1, 10, MC, "ghorbunet-beram", F2E, ["salam", "lotfan"]),
-    ex(1, 11, BS, "ghorbunet-beram", E2F, ["salam", "mersi"]),
+    ex(1, 10, MC, "no-thanks", F2E, ["salam", "lotfan"]),
+    ex(1, 11, BS, "no-thanks", E2F, ["salam", "lotfan"]),
     ex(1, 12, TT, "khoda-hafez", E2F),
 ]
 
@@ -209,7 +212,7 @@ l2 = [
 
 l3 = [
     ex(3, 1, MC, "esmet-chiye", F2E, ["chetori", "to-chi"]),
-    ex(3, 2, MC, "esmam-maryame", F2E, ["khubam", "esmet-chiye"]),
+    ex(3, 2, MC, "khoshbakhtam", E2F, ["khubam", "esmet-chiye"]),
     ex(3, 3, MC, "khoshbakhtam", F2E, ["khubam", "khoda-hafez"]),
     ex(3, 4, BS, "esmet-chiye", E2F, ["esmam", "chi"]),
     ex(3, 5, MC, "khosh-umadi", F2E, ["khoshbakhtam", "khoda-hafez"]),

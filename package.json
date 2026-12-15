@@ -9,25 +9,38 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "validate:content": "node scripts/validate-content.js src/content/greetings.json && node scripts/validate-content.js src/content/everyday-farsi.json"
+    "validate:content": "vitest run src/lib/content-validation.test.ts"
   },
   "dependencies": {
+    "@js-temporal/polyfill": "^0.5.1",
     "@upstash/redis": "^1.41.0",
+    "@vercel/queue": "^0.12.0",
     "msedge-tts": "^2.1.1",
     "next": "16.4.5",
     "next-auth": "^5.0.0-beta.32",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "stripe": "^23.3.0",
+    "web-push": "^4.0.0"
+  },
+  "overrides": {
+    "@vercel/queue": {
+      "minimatch": "^11.0.13",
+      "@vercel/cli-config": {
+        "zod": "^4.6.7"
+      }
+    }
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/web-push": "^3.6.4",
     "eslint": "^9",
     "eslint-config-next": "16.4.5",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^3.2.4"
+    "vitest": "^4.1.12"
   }
 }

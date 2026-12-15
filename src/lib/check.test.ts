@@ -1,3 +1,4 @@
+import { exactVerbFormIds } from "@/content/conversation-course";
 import { describe, expect, it } from "vitest";
 import { checkEnglish, checkTiles, checkTranslit, levenshtein, normalizeTranslit } from "./check";
 import { getItem, getLesson, getUnits, isPhrase } from "./content";
@@ -74,6 +75,13 @@ describe("checkTranslit", () => {
     expect(checkTranslit("mersy", item("mersi"))).toEqual({ correct: false });
     expect(checkTranslit("khobum", item("khubam"))).toEqual({ correct: false });
   });
+  it("preserves pronoun and tense distinctions in verb drills", () => {
+    for (const [id, wrong] of [["i-am", "hastim"], ["i-went", "raftim"], ["infinitive-to-go", "raftam"], ["i-dont-have", "nadârim"]]) {
+      expect(exactVerbFormIds.has(id)).toBe(true);
+      expect(checkTranslit(wrong, item(id), false)).toEqual({ correct: false });
+    }
+    expect(checkTranslit("nadaaram", item("i-dont-have"), false)).toEqual({ correct: true });
+  });
   it("rejects wrong and empty answers", () => {
     expect(checkTranslit("mersi", item("salam"))).toEqual({ correct: false });
     expect(checkTranslit("   ", item("salam"))).toEqual({ correct: false });
@@ -105,7 +113,7 @@ describe("checkEnglish", () => {
 describe("checkTiles", () => {
   const p = item("hal-e-shoma-chetore") as Phrase;
   it("requires the exact order", () => {
-    expect(checkTiles(["hal", "shoma", "chetore"], p).correct).toBe(true);
+    expect(checkTiles(["hal-e", "shoma", "chetore"], p).correct).toBe(true);
     expect(checkTiles(["shoma", "hal", "chetore"], p).correct).toBe(false);
   });
   it("rejects missing or extra tiles", () => {

@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/Button";
 import { useProgress } from "@/lib/progress";
-import { buildReviewExercises } from "@/lib/review";
+import { reviewFrom } from "@/lib/review-core";
+import type { VocabularyItem } from "@/lib/course";
+import { VocabularyProvider } from "./Vocabulary";
 import type { Exercise } from "@/lib/types";
 import { LessonPlayer } from "./LessonPlayer";
 
@@ -15,14 +17,14 @@ const noop = () => () => {};
  * /lesson/review: a ~10-exercise session over due items. The exercise list is
  * frozen when the learner taps Start, so answering doesn't reshuffle the queue.
  */
-export function ReviewSession() {
+export function ReviewSession({ items }: { items: VocabularyItem[] }) {
   const { dueReviewItemIds } = useProgress();
   const [session, setSession] = useState<Exercise[] | null>(null);
   // Progress lives in the browser, so only ask what's due once mounted (no hydration mismatch).
   const mounted = useSyncExternalStore(noop, () => true, () => false);
-  const due = mounted ? dueReviewItemIds(SESSION_SIZE) : [];
+  const due = mounted ? dueReviewItemIds(new Set(items.map((item) => item.id)), SESSION_SIZE) : [];
 
-  if (session) return <LessonPlayer title="Review" exercises={session} />;
+  if (session) return <VocabularyProvider items={items}><LessonPlayer title="Review" exercises={session} /></VocabularyProvider>;
   if (!mounted) return null;
 
   const empty = due.length === 0;
@@ -41,7 +43,7 @@ export function ReviewSession() {
       </div>
       <div className="flex w-full flex-col gap-3">
         {!empty && (
-          <Button onClick={() => setSession(buildReviewExercises(due, SESSION_SIZE, `review:${due.join(",")}`))}>
+          <Button onClick={() => setSession(reviewFrom(items, due, SESSION_SIZE, `review:${due.join(",")}`))}>
             Start review
           </Button>
         )}

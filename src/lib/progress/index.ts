@@ -18,7 +18,7 @@ export interface ProgressApi {
   recordAnswer(itemId: string, correct: boolean): void;
   completeLesson(lessonId: string, xpEarned: number): void;
   updateSettings(patch: Partial<Progress["settings"]>): void;
-  dueReviewItemIds(limit?: number): string[];
+  dueReviewItemIds(available: ReadonlySet<string>, limit?: number): string[];
   /** Wipe everything back to defaultProgress() (settings included). */
   resetProgress(): void;
 }
@@ -61,7 +61,8 @@ export function useProgress(): ProgressApi {
     () => ({
       progress,
       ...actions,
-      dueReviewItemIds: (limit?: number) => core.dueItems(progress, core.todayLocal(), limit),
+      dueReviewItemIds: (available, limit = 10) => core.dueItems(progress, core.todayLocal(), Infinity)
+        .filter((id) => available.has(id)).slice(0, Math.max(0, limit)),
     }),
     [progress, actions],
   );

@@ -1,18 +1,11 @@
-import type { ContentBundle, Lesson, Phrase, Unit, Word } from "./types";
-import greetings from "@/content/greetings.json";
-import everydayFarsi from "@/content/everyday-farsi.json";
-
-/**
- * All content bundles, in path order. To add a unit, import its JSON and
- * append it here: that is the only change needed.
- */
-const BUNDLES: ContentBundle[] = [greetings as ContentBundle, everydayFarsi as ContentBundle];
+import type { Lesson, Phrase, Unit, Word } from "./types";
+import { bundles } from "@/content/bundles";
 
 export type Item = Word | Phrase;
 
-const units: Unit[] = BUNDLES.flatMap((b) => b.units);
+const units: Unit[] = bundles.flatMap((b) => b.units);
 const items = new Map<string, Item>();
-for (const b of BUNDLES) for (const x of [...b.words, ...b.phrases]) items.set(x.id, x);
+for (const b of bundles) for (const x of [...b.words, ...b.phrases]) items.set(x.id, x);
 const lessons = new Map<string, Lesson>();
 const unitOfLesson = new Map<string, Unit>();
 for (const u of units) {
@@ -53,4 +46,15 @@ export function getAllItems(): Item[] {
 
 export function isPhrase(item: Item): item is Phrase {
   return "wordIds" in item;
+}
+
+/** Old progress may still contain items withdrawn for language review. */
+export function isScorableItem(id: string): boolean {
+  const item = items.get(id);
+  return Boolean(item && !item.needsNativeCheck && (
+    !isPhrase(item) || item.wordIds.every((wordId) => {
+      const word = items.get(wordId);
+      return word && !isPhrase(word) && !word.needsNativeCheck;
+    })
+  ));
 }

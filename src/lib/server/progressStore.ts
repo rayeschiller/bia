@@ -15,10 +15,10 @@ export interface KV {
   set(key: string, value: unknown): Promise<unknown>;
 }
 
-let client: KV | null | undefined;
+let client: Redis | null | undefined;
 
 /** Redis client, or null when no Redis env vars are set. */
-export function getKV(): KV | null {
+export function getKV(): Redis | null {
   if (client !== undefined) return client;
   const creds = redisCredentials();
   client = creds ? new Redis(creds) : null;

@@ -1,3 +1,6 @@
+"use client";
+
+import { usePersianScript } from "@/lib/script-preference";
 import { cn } from "@/lib/cn";
 
 export type TileState = "idle" | "selected" | "correct" | "wrong" | "disabled";
@@ -34,6 +37,7 @@ export function Tile({
   onClick,
   className,
 }: TileProps) {
+  const [showScript] = usePersianScript();
   const disabled = state === "disabled";
   return (
     <button
@@ -49,10 +53,10 @@ export function Tile({
         className,
       )}
     >
-      <bdi dir="rtl" lang="fa" className="font-persian text-xl leading-snug font-semibold">
+      {(showScript || !translit) && <bdi dir="rtl" lang="fa" className="font-persian text-xl leading-snug font-semibold">
         {fa}
-      </bdi>
-      {translit && showTranslit && (
+      </bdi>}
+      {translit && (showTranslit || !showScript) && (
         <span dir="ltr" className={cn("text-sm font-bold", disabled ? "text-transparent" : "text-ink")}>
           {translit}
         </span>
