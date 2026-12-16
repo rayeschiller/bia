@@ -77,6 +77,6 @@ Answer checking is pure and unit-tested in `src/lib/check.ts`; run `npm test`.
 
 - `(tabs)/` holds Home, `/alphabet` and `/settings`, which share a layout with `BottomNav`.
 - `/lesson/[lessonId]` (lesson player) and `/lesson/review` (due-item review) are full-screen, with no bottom nav.
-- `manifest.ts`, `icon.png`, `apple-icon.png` and `public/icon-{192,512}.png` are placeholder PWA assets.
+- The Persian kitten icon appears on browser tabs (`icon.png`), Apple Home Screens (`apple-icon.png`), reminders and installed web apps (`public/icon-{192,512}.png`). The maskable version in `manifest.ts` adds padding to keep the ears and speech bubble tail visible.
 
 Content comes from `src/lib/content.ts` (add a unit JSON there in one line). Progress comes from `useProgress()` in `src/lib/progress/`. Remaining placeholders (upcoming units, alphabet) live in `src/lib/mock.ts`, marked `TODO(wiring)`.

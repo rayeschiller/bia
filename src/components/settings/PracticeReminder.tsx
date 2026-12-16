@@ -6,12 +6,15 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { useAccount } from "@/lib/account";
 import { practiceCalendar, validTime, type Schedule } from "@/lib/reminders";
+import { IPhoneReminderGuide } from "./IPhoneReminderGuide";
 
 const subscribe = () => () => {};
 
 function browserSupport() {
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  if (ios && !window.matchMedia("(display-mode: standalone)").matches) return "install";
+  const standalone = (navigator as Navigator & { standalone?: boolean }).standalone ||
+    window.matchMedia("(display-mode: standalone)").matches;
+  if (ios && !standalone) return "install";
   return window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window
     ? "push" : "calendar";
 }
@@ -51,6 +54,7 @@ export function PracticeReminder({ publicKey, preview }: { publicKey: string | n
   const [message, setMessage] = useState("");
   const eligible = !!publicKey && (preview || status === "signedIn");
   const canPush = eligible && support === "push" && !instagram;
+  const needsInstall = !!publicKey && support === "install";
 
   useEffect(() => {
     if (!eligible) return;
@@ -118,25 +122,28 @@ export function PracticeReminder({ publicKey, preview }: { publicKey: string | n
       <div>
         <h2 className="font-extrabold">Daily practice reminder</h2>
         <p className="text-sm text-ink-muted">
-          {canPush
-            ? "Choose a time and allow notifications. You’ll get a daily reminder even when Bia is closed. Tap it to practice."
+          {instagram ? "Tap ••• in Instagram and open Bia in Chrome or Safari to set up reminders."
+            : needsInstall ? "For daily notifications, add Bia to your Home Screen first."
+            : canPush ? "Choose a time and allow notifications. You’ll get a daily reminder even when Bia is closed. Tap it to practice."
             : "Choose a time for five minutes of Farsi each day."}
         </p>
       </div>
-      <label className="flex items-center justify-between gap-3 rounded-tile bg-surface-2 px-3 py-2 font-bold">
-        Local time
-        <input type="time" required value={time} disabled={busy || (eligible && loading)}
-          onChange={(event) => { setTime(event.target.value); setMessage(""); }}
-          className="min-h-12 min-w-0 rounded-xl border-2 border-border bg-surface px-2 text-base font-extrabold text-primary" />
-      </label>
+      {needsInstall && <IPhoneReminderGuide expanded preview={preview} saved={!!saved} />}
       {eligible && saved && (
         <p className="text-sm font-bold text-success-ink">Daily push is on at {saved.time} ({saved.timeZone.replaceAll("_", " ")}).</p>
       )}
-      {instagram ? (
-        <p className="text-sm text-ink-muted">Open this page in Safari or Chrome from Instagram’s ••• menu to set a reminder.</p>
-      ) : publicKey && support === "install" ? (
-        <p className="text-sm font-bold text-ink-muted">For iPhone or iPad notifications, open Bia in Safari, tap Share → Add to Home Screen, then open Bia from its icon{preview ? " and go to Settings." : " and sign in."}</p>
-      ) : canPush ? (
+      {!instagram && (
+        <>
+          {needsInstall && <h3 className="mt-1 font-extrabold">Or use your calendar</h3>}
+          <label className="flex items-center justify-between gap-3 rounded-tile bg-surface-2 px-3 py-2 font-bold">
+            Local time
+            <input type="time" required value={time} disabled={busy || (eligible && loading)}
+              onChange={(event) => { setTime(event.target.value); setMessage(""); }}
+              className="min-h-12 min-w-0 rounded-xl border-2 border-border bg-surface px-2 text-base font-extrabold text-primary" />
+          </label>
+        </>
+      )}
+      {canPush ? (
         <>
           <Button disabled={busy || loading || !validTime(time)} onClick={() => changePush("save")}>
             {loading ? "Checking…" : saved ? "Save on this device" : "Turn on notifications"}
@@ -149,7 +156,7 @@ export function PracticeReminder({ publicKey, preview }: { publicKey: string | n
               : "One device per account. Saving here replaces your previous device. Signing out keeps reminders on."}
           </p>
         </>
-      ) : publicKey && support === "push" && status === "signedOut" ? (
+      ) : !instagram && publicKey && support === "push" && status === "signedOut" ? (
         <p className="text-sm text-ink-muted">Sign in above for push notifications, or use your calendar for free.</p>
       ) : null}
       <p role="status" className="text-sm font-bold empty:hidden">{message}</p>
@@ -165,6 +172,7 @@ export function PracticeReminder({ publicKey, preview }: { publicKey: string | n
           <p className="text-sm text-ink-muted">Open the .ics file to add a daily alert. Edit or remove the series in your calendar.{saved && eligible ? " Use one option to avoid double reminders." : ""}</p>
         </>
       )}
+      {publicKey && !needsInstall && <IPhoneReminderGuide expanded={false} preview={preview} saved={!!saved} />}
     </Card>
   );
 }
