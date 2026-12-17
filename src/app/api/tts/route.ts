@@ -1,6 +1,6 @@
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import { getAllItems } from "@/lib/content";
-import { courseAccess } from "@/lib/server/access";
+import { courseAccess, hasFullAccess } from "@/lib/server/access";
 import { reviewVocabulary } from "@/lib/server/course";
 
 export const runtime = "nodejs";
@@ -32,7 +32,7 @@ async function synthesize(text: string): Promise<Buffer> {
 export async function GET(req: Request) {
   const text = new URL(req.url).searchParams.get("t")?.trim() ?? "";
   const free = FREE.has(text);
-  if (!ALLOWED.has(text) || (!free && (await courseAccess()) !== "paid")) {
+  if (!ALLOWED.has(text) || (!free && !hasFullAccess(await courseAccess()))) {
     return new Response("Unknown text", { status: 404, headers: { "Cache-Control": "no-store" } });
   }
   try {

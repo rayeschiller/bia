@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Avatar } from "@/components/account/Avatar";
 import { GoogleButton } from "@/components/account/GoogleButton";
 import { Button } from "@/components/ui/Button";
@@ -16,7 +17,7 @@ function syncLabel(sync: AccountApi["sync"]) {
 }
 
 /** Settings "Account" card: Google sign-in for cloud progress sync. Hidden when accounts aren't configured. */
-export function AccountCard() {
+export function AccountCard({ owner }: { owner: "owner" | "verify" | null }) {
   const { status, user, sync, signOut } = useAccount();
   const [leaving, setLeaving] = useState(false);
 
@@ -60,6 +61,18 @@ export function AccountCard() {
           </p>
         </div>
       </div>
+      {owner === "owner" && (
+        <Link href="/settings/free-access" prefetch={false}
+          className="flex min-h-12 items-center justify-between gap-2 rounded-2xl bg-primary-soft px-4 py-3 font-extrabold text-primary">
+          Give free access <span aria-hidden>→</span>
+        </Link>
+      )}
+      {owner === "verify" && (
+        <>
+          <p className="text-sm font-bold">Confirm your Google account to manage free access.</p>
+          <GoogleButton redirectTo="/settings" />
+        </>
+      )}
       <Button
         variant="secondary"
         disabled={leaving}

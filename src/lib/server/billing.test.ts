@@ -10,25 +10,38 @@ import { generateVAPIDKeys, sendNotification } from "web-push";
 import { send } from "@vercel/queue";
 import { COURSE_ID } from "../course";
 import { deliverReminders, readReminder, removeReminder, saveReminder } from "./reminders";
-import { buyerId, courseAccess, purchaseKey } from "./access";
+import { buyerId, courseAccess, freeAccess, grantKey, hasFullAccess, ownerStatus, purchaseKey } from "./access";
 import { billingConfig, checkout, stripeClient } from "./billing";
 import { getKV } from "./progressStore";
-import { currentUserId } from "@/auth";
+import { currentAccount } from "@/auth";
 import { POST as webhook } from "@/app/api/stripe/webhook/route";
 import { POST as createCheckout } from "@/app/api/checkout/route";
+import { changeAccess } from "@/app/(tabs)/settings/free-access/actions";
 
-vi.mock("@/auth", () => ({ currentUserId: vi.fn() }));
+vi.mock("@/auth", () => ({ currentAccount: vi.fn() }));
+const requestOrigin = vi.hoisted(() => vi.fn());
+vi.mock("next/headers", () => ({ headers: async () => ({ get: requestOrigin }) }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("@vercel/queue", () => ({ send: vi.fn() }));
 vi.mock("./progressStore", () => ({ getKV: vi.fn() }));
 vi.mock("web-push", async (original) => ({ ...await original<typeof import("web-push")>(), sendNotification: vi.fn() }));
 
 const origin = "https://bia.example";
+const owner = { sub: "owner-id", email: "Owner@example.com", verified: true };
+const recipient = { sub: "recipient-id", email: "friend@example.com", verified: true };
+function grantForm(action: string, email: string) {
+  const form = new FormData();
+  form.set("email", email);
+  form.set("action", action);
+  return changeAccess(null, form);
+}
 const secret = "whsec_" + randomBytes(24).toString("hex");
 const key = ["rk", "test", "fixture"].join("_");
 const priceId = "price_fixture";
 const sub = randomUUID();
 const buyer = buyerId(sub);
-const attempt = randomUUID();
+const attempt = `v2_${randomUUID()}`;
+const learnerAccount = (sub: string) => ({ sub, email: null, verified: false });
 const metadata = { course: COURSE_ID, buyer, attempt };
 const session = {
   mode: "payment", payment_status: "paid", currency: "usd", amount_subtotal: 999, amount_total: 999,
@@ -57,16 +70,70 @@ const stripe = { checkout: { sessions: { create } } } as unknown as Stripe;
 const evaluate = vi.fn();
 beforeEach(() => {
   vi.clearAllMocks();
+  requestOrigin.mockReturnValue(origin);
   vi.stubEnv("BIA_STRIPE_MODE", undefined);
+  vi.stubEnv("BIA_OWNER_EMAIL", undefined);
   for (const [name, value] of Object.entries({
     AUTH_SECRET: "fixture", AUTH_GOOGLE_ID: "fixture", AUTH_GOOGLE_SECRET: "fixture",
     KV_REST_API_URL: "https://redis.invalid", KV_REST_API_TOKEN: "fixture",
     BIA_SITE_URL: origin, STRIPE_SECRET_KEY: key, STRIPE_PRICE_ID: priceId, STRIPE_WEBHOOK_SECRET: secret, VERCEL_ENV: "preview",
   })) vi.stubEnv(name, value);
   vi.mocked(getKV).mockReturnValue({ eval: evaluate } as unknown as Redis);
-  vi.mocked(currentUserId).mockResolvedValue(sub);
+  vi.mocked(currentAccount).mockResolvedValue(learnerAccount(sub));
 });
 afterEach(() => vi.unstubAllEnvs());
+
+describe("owner and free course access", () => {
+  it("requires a verified Google email and keeps owners out of checkout", async () => {
+    vi.mocked(currentAccount).mockResolvedValue(owner);
+    expect(await ownerStatus()).toBeNull();
+    vi.stubEnv("BIA_OWNER_EMAIL", "owner@example.com");
+    expect(await ownerStatus()).toBe("owner");
+    expect(await courseAccess()).toBe("owner");
+    expect(await (await createCheckout(apiRequest(origin))).json()).toEqual({ url: "/unlock" });
+    vi.mocked(currentAccount).mockResolvedValue({ ...owner, verified: false });
+    expect(await ownerStatus()).toBe("verify");
+    expect(await (await createCheckout(apiRequest(origin))).json()).toEqual({ url: "/unlock" });
+    expect(hasFullAccess("verify")).toBe(false);
+    expect(evaluate).not.toHaveBeenCalled();
+  });
+
+  it("denies direct edits by guests, learners, stale sessions and other origins", async () => {
+    vi.stubEnv("BIA_OWNER_EMAIL", owner.email);
+    const hsetnx = vi.fn().mockResolvedValue(1);
+    const hdel = vi.fn().mockResolvedValue(1);
+    vi.mocked(getKV).mockReturnValue({ hsetnx, hdel } as unknown as Redis);
+    for (const user of [null, recipient, { ...owner, verified: false }, { ...owner, email: null }]) {
+      vi.mocked(currentAccount).mockResolvedValue(user);
+      expect((await grantForm("add", recipient.email)).ok).toBe(false);
+      expect((await grantForm("remove", recipient.email)).ok).toBe(false);
+    }
+    vi.mocked(currentAccount).mockResolvedValue(owner);
+    requestOrigin.mockReturnValueOnce("https://elsewhere.example").mockReturnValueOnce(null);
+    expect((await grantForm("add", recipient.email)).ok).toBe(false);
+    expect((await grantForm("remove", recipient.email)).ok).toBe(false);
+    for (const email of [owner.email, "", "bad @example.com", "a@b..com", "a@b.com,c@d.com"]) {
+      expect((await grantForm("add", email)).ok).toBe(false);
+    }
+    expect((await grantForm("owner", recipient.email)).ok).toBe(false);
+    expect(hsetnx).not.toHaveBeenCalled();
+    expect(hdel).not.toHaveBeenCalled();
+    expect((await grantForm("add", " Friend@EXAMPLE.com ")).ok).toBe(true);
+    expect(hsetnx).toHaveBeenCalledWith(grantKey(), recipient.email, "unclaimed");
+  });
+
+  it("rejects a removed grant during the first claim and fails closed on storage errors", async () => {
+    const db = { hget: vi.fn().mockResolvedValue("unclaimed"), eval: vi.fn().mockResolvedValue(0) };
+    expect(await freeAccess(db as unknown as Redis, recipient)).toBeNull();
+    db.hget.mockRejectedValue(new Error("offline"));
+    vi.mocked(getKV).mockReturnValue(db as unknown as Redis);
+    vi.mocked(currentAccount).mockResolvedValue(recipient);
+    expect(await courseAccess()).toBe("error");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await createCheckout(apiRequest(origin))).status).toBe(502);
+    log.mockRestore();
+  });
+});
 
 describe("one-time Stripe Checkout", () => {
   it("runs only test payments on a public beta and separates them from live access", async () => {
@@ -90,7 +157,7 @@ describe("one-time Stripe Checkout", () => {
 
   it("requires a same-origin signed-in buyer and a matching Stripe environment", async () => {
     expect((await createCheckout(apiRequest("https://elsewhere.example"))).status).toBe(403);
-    vi.mocked(currentUserId).mockResolvedValue(null);
+    vi.mocked(currentAccount).mockResolvedValue(null);
     expect((await createCheckout(apiRequest(origin))).status).toBe(401);
     expect(await courseAccess()).toBe("guest");
     vi.stubEnv("VERCEL_ENV", "production");
@@ -107,6 +174,7 @@ describe("one-time Stripe Checkout", () => {
     await checkout(db, stripe, sub, origin, priceId);
     expect(create).toHaveBeenCalledWith(expect.objectContaining({
       mode: "payment", client_reference_id: buyer, metadata, payment_intent_data: { metadata },
+      branding_settings: { display_name: "Bia" },
       automatic_tax: { enabled: true }, line_items: [{ quantity: 1, price: priceId }],
     }), { idempotencyKey: `bia-${attempt}` });
     expect(JSON.stringify(create.mock.calls)).not.toContain(sub);
@@ -121,6 +189,14 @@ describe("one-time Stripe Checkout", () => {
     await expect(checkout(getKV()!, stripe, sub, origin, priceId)).rejects.toThrow();
     create.mockResolvedValueOnce({ ...hosted, line_items: { data: [{ price: { ...price, type: "recurring" } }] } });
     await expect(checkout(getKV()!, stripe, sub, origin, priceId)).rejects.toThrow();
+  });
+
+  it("keeps pre-branding retries identical to their original Stripe request", async () => {
+    const original = randomUUID();
+    evaluate.mockResolvedValueOnce(original);
+    await checkout(getKV()!, stripe, sub, origin, priceId);
+    expect(create.mock.calls[0][0]).not.toHaveProperty("branding_settings");
+    expect(create.mock.calls[0][1]).toEqual({ idempotencyKey: `bia-${original}` });
   });
 
   it("accepts applicable Stripe Tax on top of $9.99 only after tax is calculated", async () => {
@@ -182,12 +258,49 @@ describe.runIf(socket)("Redis payment and scheduler transitions", () => {
     },
   });
 
+  it("gives free access only to the verified recipient, then revokes it independently of payments", async () => {
+    vi.mocked(getKV).mockReturnValue(db);
+    vi.stubEnv("BIA_OWNER_EMAIL", owner.email);
+    vi.mocked(currentAccount).mockResolvedValue(owner);
+    expect((await grantForm("add", recipient.email)).ok).toBe(true);
+    expect(await db.hkeys(grantKey())).toContain(recipient.email);
+    vi.mocked(currentAccount).mockResolvedValue({ ...recipient, verified: false });
+    expect(await courseAccess()).toBe("verify");
+    expect(await (await createCheckout(apiRequest(origin))).json()).toEqual({ url: "/unlock" });
+    expect(await db.hget(grantKey(), recipient.email)).toBe("unclaimed");
+    vi.mocked(currentAccount).mockResolvedValue(recipient);
+    expect(await courseAccess()).toBe("gift");
+    expect(hasFullAccess(await courseAccess())).toBe(true);
+    expect(await ownerStatus()).toBeNull();
+    expect(await (await createCheckout(apiRequest(origin))).json()).toEqual({ url: "/unlock" });
+    expect(await db.exists(purchaseKey(buyerId(recipient.sub)))).toBe(0);
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("BIA_STRIPE_MODE", "live");
+    expect(await courseAccess()).toBe("free");
+    vi.stubEnv("BIA_STRIPE_MODE", "test");
+    vi.mocked(currentAccount).mockResolvedValue(owner);
+    expect((await grantForm("add", recipient.email)).message).toContain("already");
+    vi.mocked(currentAccount).mockResolvedValue({ ...recipient, sub: "different-id" });
+    expect(await courseAccess()).toBe("free");
+    vi.mocked(currentAccount).mockResolvedValue(owner);
+    expect((await grantForm("remove", recipient.email)).ok).toBe(true);
+    vi.mocked(currentAccount).mockResolvedValue(recipient);
+    expect(await courseAccess()).toBe("free");
+    const order = purchaseKey(buyerId(recipient.sub));
+    await db.hset(order, { state: "paid" });
+    vi.mocked(currentAccount).mockResolvedValue(owner);
+    await grantForm("add", recipient.email);
+    await grantForm("remove", recipient.email);
+    vi.mocked(currentAccount).mockResolvedValue(recipient);
+    expect(await courseAccess()).toBe("paid");
+  });
+
   it.runIf(verifyStripe)("creates a Stripe test checkout and verifies signed expiration, purchase and refund events", async () => {
     if (!testKey || !/^[rs]k_test_/.test(testKey) || !testPrice || !listenerSecret) {
       throw new Error("Supply a test-only Stripe key, Price ID and local listener secret.");
     }
     const learner = randomUUID();
-    vi.mocked(currentUserId).mockResolvedValue(learner);
+    vi.mocked(currentAccount).mockResolvedValue(learnerAccount(learner));
     vi.mocked(getKV).mockReturnValue(db);
     vi.stubEnv("STRIPE_SECRET_KEY", testKey);
     vi.stubEnv("STRIPE_WEBHOOK_SECRET", listenerSecret);
@@ -244,6 +357,7 @@ describe.runIf(socket)("Redis payment and scheduler transitions", () => {
           throw new Error("Unexpected test session owner");
         }
         expect(session.amount_subtotal).toBe(999);
+        expect(session.branding_settings?.display_name).toBe("Bia");
         expect(session.automatic_tax?.enabled).toBe(true);
         return session;
       }
@@ -275,7 +389,7 @@ describe.runIf(socket)("Redis payment and scheduler transitions", () => {
         "trigger", "checkout.session.completed", "--raw", JSON.stringify(fixture),
       ], { env, timeout: 30000 });
       await vi.waitFor(async () => expect(await courseAccess()).toBe("paid"), { timeout: 20000, interval: 350 });
-      vi.mocked(currentUserId).mockResolvedValueOnce(randomUUID());
+      vi.mocked(currentAccount).mockResolvedValueOnce(learnerAccount(randomUUID()));
       expect(await courseAccess()).toBe("free");
       const id = await db.hget<string>(purchaseKey(ref), "payment");
       if (!id) throw new Error("Missing synthetic payment");
@@ -295,7 +409,7 @@ describe.runIf(socket)("Redis payment and scheduler transitions", () => {
   it("shows delayed payment failure and allows a fresh attempt without replaying the old one", async () => {
     const account = randomUUID();
     vi.mocked(getKV).mockReturnValue(db);
-    vi.mocked(currentUserId).mockResolvedValue(account);
+    vi.mocked(currentAccount).mockResolvedValue(learnerAccount(account));
     await checkout(db, stripe, account, origin, priceId);
     const meta = create.mock.calls[0][0].metadata;
     const pending = { ...session, payment_status: "unpaid", metadata: meta, client_reference_id: meta.buyer };
@@ -315,6 +429,7 @@ describe.runIf(socket)("Redis payment and scheduler transitions", () => {
     const start = () => checkout(db, stripe, sub, origin, priceId);
     await Promise.all([start(), start()]);
     const meta = create.mock.calls[0][0].metadata;
+    expect(create.mock.calls[0][0].branding_settings).toEqual({ display_name: "Bia" });
     expect(meta).toEqual(create.mock.calls[1][0].metadata);
     const paid = { ...session, metadata: meta };
     const pending = { ...paid, payment_status: "unpaid" };
@@ -324,7 +439,7 @@ describe.runIf(socket)("Redis payment and scheduler transitions", () => {
     await event("checkout.session.completed", pending);
     expect(await courseAccess()).toBe("paid");
     expect(await start()).toEqual({ url: "/unlock" });
-    vi.mocked(currentUserId).mockResolvedValueOnce("another");
+    vi.mocked(currentAccount).mockResolvedValueOnce(learnerAccount("another"));
     expect(await courseAccess()).toBe("free");
     await event("charge.refunded", { ...paid, refunded: true });
     await event("checkout.session.completed", paid);

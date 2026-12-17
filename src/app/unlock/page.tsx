@@ -5,7 +5,7 @@ import { InstagramNotice } from "@/components/account/InstagramNotice";
 import { Card } from "@/components/ui/Card";
 import { CheckIcon } from "@/components/ui/icons";
 import { COURSE_PRICE, FREE_UNITS } from "@/lib/course";
-import { courseAccess, stripeMode } from "@/lib/server/access";
+import { courseAccess, hasFullAccess, stripeMode } from "@/lib/server/access";
 import { billingConfig } from "@/lib/server/billing";
 import { path } from "@/lib/server/course";
 import { isSyncEnabled } from "@/lib/server/env";
@@ -19,31 +19,40 @@ export default async function UnlockPage({ searchParams }: PageProps<"/unlock">)
   const ready = Boolean(billingConfig());
   const testMode = stripeMode() === "test";
   const remaining = path.slice(FREE_UNITS);
-  const paid = access === "paid";
+  const unlocked = hasFullAccess(access);
   const waiting = access === "pending" || (access === "free" && checkout === "return");
   return (
     <main className="mx-auto w-full max-w-lg px-4 pt-3 pb-10">
       <Link className="inline-flex min-h-12 items-center gap-2 font-extrabold text-primary" href="/">← Back to Learn</Link>
       <section className="learn-unit-banner rounded-card bg-primary px-5 py-5 text-on-primary dark:bg-[#1646a0] dark:text-white">
         <p className="text-xs font-extrabold tracking-wider uppercase">Bia · Units 6–13</p>
-        <h1 className="mt-1 text-2xl leading-tight font-black">{paid ? "Your full course is ready!" : "Take your Farsi out for tea"}</h1>
+        <h1 className="mt-1 text-2xl leading-tight font-black">{unlocked ? "Your full course is ready!" : "Take your Farsi out for tea"}</h1>
         <p className="mt-2 font-bold">Make plans, ask for directions and order at a café.</p>
       </section>
       <InstagramNotice />
       <Card className="my-4 flex flex-col gap-3">
-        {ready && testMode && (
+        {ready && testMode && access !== "gift" && access !== "owner" && access !== "verify" && (
           <div className="rounded-tile bg-primary-soft px-3 py-3 text-sm">
             <p className="font-extrabold text-primary">Stripe test mode · No real charges</p>
-            {paid ? <p>This test unlock is temporary.</p> : (
+            {access === "paid" ? <p>This test unlock is temporary.</p> : (
               <p className="mt-1">Use the test card <strong className="whitespace-nowrap select-all">4242 4242 4242 4242</strong> with any future expiry and three-digit CVC. Never enter real card details.</p>
             )}
           </div>
         )}
-        {paid ? (
+        {unlocked ? (
           <>
-            <p className="flex items-center gap-2 font-extrabold text-success-ink"><CheckIcon /> {testMode ? "Test purchase confirmed" : "Purchased with this account"}</p>
+            <p className="flex items-center gap-2 font-extrabold text-success-ink">
+              <CheckIcon /> {access === "owner" ? "Full access as the course owner"
+                : access === "gift" ? "Free access to the full course"
+                : testMode ? "Test purchase confirmed" : "Purchased with this account"}
+            </p>
             <p>Continue from your last lesson. Each unit opens as you finish the one before it.</p>
             <Link href="/" className="flex min-h-12 items-center justify-center rounded-2xl bg-primary font-extrabold text-on-primary">Continue learning</Link>
+          </>
+        ) : access === "verify" ? (
+          <>
+            <p>Sign in with Google again to confirm your email and use your free access.</p>
+            <GoogleButton redirectTo="/unlock" />
           </>
         ) : access === "error" ? (
           <p role="alert">We couldn’t check your purchase. Refresh this page in a moment. Please don’t pay again.</p>

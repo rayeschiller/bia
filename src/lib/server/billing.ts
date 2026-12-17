@@ -39,12 +39,14 @@ const RESERVE = `
 
 export async function checkout(db: Redis, stripe: Stripe, sub: string, origin: string, priceId: string) {
   const buyer = buyerId(sub);
-  const attempt = await db.eval<string[], string>(RESERVE, [purchaseKey(buyer)], [randomUUID(), String(Math.floor(Date.now() / 1000))]);
+  const attempt = await db.eval<string[], string>(RESERVE, [purchaseKey(buyer)], [`v2_${randomUUID()}`, String(Math.floor(Date.now() / 1000))]);
   if (attempt === "paid" || attempt === "pending") return { url: "/unlock" };
   const metadata = { course: COURSE_ID, buyer, attempt };
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     integration_identifier: "bia_course_tjoqysvb",
+    // Stripe requires identical parameters for retries of pre-branding sessions.
+    ...(attempt.startsWith("v2_") ? { branding_settings: { display_name: "Bia" } } : {}),
     client_reference_id: buyer,
     metadata,
     payment_intent_data: { metadata },

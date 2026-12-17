@@ -14,6 +14,17 @@ Use the existing Stripe account’s test environment for validation. The Stripe 
 | `STRIPE_PRICE_ID` | The one-time Price ID from the Bia product in this environment. |
 | `STRIPE_SECRET_KEY` | Prefer a [restricted server key](https://docs.stripe.com/keys) with Checkout Sessions write and Products and Prices read access. Use a test key locally and in preview. Only Vercel production accepts a live key. |
 | `STRIPE_WEBHOOK_SECRET` | Signing secret for the exact endpoint in the same Stripe environment. The CLI listener has its own signing secret. |
+| `BIA_OWNER_EMAIL` | The course owner's exact, verified Google sign-in email. Set this as a server-side secret in Production only. Leave it unset to disable owner tools. |
+
+### Complimentary access
+
+The owner has full access and can open **Settings → Give free access**. Add the exact email shown in the learner’s Google account. Bia sends no invitation. Ask the learner to sign in or refresh the course. Sessions created before email verification was recorded may need to sign in again. Each grant binds to the first verified Google account that uses it. Remove and re-add the address to grant it to a different account.
+
+Only the owner can read or edit the list. Redis keeps the email and a reference to the claiming account separately from purchases and progress. Removing a grant leaves paid access and saved progress intact. An already open Stripe page can still take payment, so ask recipients to close any existing checkout first.
+
+### Checkout display name
+
+New Bia Checkout Sessions set `branding_settings.display_name` to `Bia`. This changes the hosted heading only. [Stripe’s Checkout reference](https://docs.stripe.com/api/checkout/sessions/create?query=branding_settings) explains which surfaces use the account name. An existing session keeps its original parameters until it expires.
 
 The [Checkout Session](https://docs.stripe.com/api/checkout/sessions/create) uses a Stripe catalog price for **US$9.99 plus applicable tax**. The server checks the one-time price, currency, tax behavior and course against [course.ts](../src/lib/course.ts) before redirecting. No browser Stripe key is required. Adaptive currency conversion is disabled. The webhook checks that Stripe Tax completed and that only tax changed the total. Before changing the price, version the offer and update the amount checks so already-open sessions can still be fulfilled.
 
