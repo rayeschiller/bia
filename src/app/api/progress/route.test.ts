@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { progressScope } from "@/lib/server/progressScope";
 import type { KV } from "@/lib/server/progressStore";
 
 // Session and Redis are mocked: no network, no real credentials.
@@ -11,18 +12,25 @@ vi.mock("@/lib/server/progressStore", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/server/progressStore")>();
   const fake: KV = {
     get: async <T,>(key: string) => (db.has(key) ? (JSON.parse(db.get(key) as string) as T) : null),
-    set: async (key: string, value: unknown) => db.set(key, value),
+    eval: async (_, [key], [previous, value]) => {
+      const version = db.has(key) ? JSON.parse(db.get(key) as string).updatedAt : "";
+      if (version !== previous) return 0;
+      db.set(key, value);
+      return 1;
+    },
   };
   return { ...real, getKV: () => (kv.enabled ? fake : null) };
 });
 
-const { GET, PUT } = await import("./route");
+const { GET: get, PUT } = await import("./route");
+const account = () => ({ "X-Bia-Account": progressScope(session.sub ?? "") });
+const GET = () => get(new Request("http://localhost/api/progress", { headers: account() }));
 
 const put = (body: unknown, headers: Record<string, string> = {}) =>
   PUT(
     new Request("http://localhost/api/progress", {
       method: "PUT",
-      headers: { "Content-Type": "application/json", ...headers },
+      headers: { "Content-Type": "application/json", ...account(), ...headers },
       body: typeof body === "string" ? body : JSON.stringify(body),
     }),
   );
@@ -94,6 +102,17 @@ describe("/api/progress", () => {
     expect(got).toMatchObject({ xp: 40, completedLessons: ["greetings-1"] });
     expect(got.review.salam.seen).toBe(3);
     expect(got.settings).toEqual({ translit: "off", audioRate: 0.75, sfx: false });
+  });
+
+  it("merges concurrent writes and rejects an old tab after account changes", async () => {
+    const results = await Promise.all(["a", "b", "c"].map(id => put({ completedLessons: [id] })));
+    expect(results.map(r => r.status)).toEqual([200, 200, 200]);
+    expect((await (await GET()).json()).completedLessons).toEqual(["a", "b", "c"]);
+    const stale = account();
+    session.sub = "other";
+    expect((await put(progress, stale)).status).toBe(409);
+    expect((await get(new Request("http://localhost", { headers: stale }))).status).toBe(409);
+    expect(await (await GET()).json()).toBeNull();
   });
 
   it("keeps users apart", async () => {

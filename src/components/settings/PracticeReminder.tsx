@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { useInstagram } from "@/components/account/InstagramNotice";
+import { useInAppBrowser } from "@/components/account/InstagramNotice";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { useAccount } from "@/lib/account";
@@ -34,6 +34,15 @@ async function subscribeDevice(publicKey: string) {
   return registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
 }
 
+async function deviceFingerprint() {
+  if (!("serviceWorker" in navigator) || Notification.permission !== "granted") return "";
+  const registration = await navigator.serviceWorker.getRegistration("/");
+  const sub = await registration?.pushManager.getSubscription();
+  if (!sub) return "";
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sub.endpoint));
+  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
 function downloadCalendar(time: string) {
   const file = new Blob([practiceCalendar(time, window.location.origin)], { type: "text/calendar;charset=utf-8" });
   const link = document.createElement("a");
@@ -45,15 +54,15 @@ function downloadCalendar(time: string) {
 
 export function PracticeReminder({ publicKey, preview }: { publicKey: string | null; preview: boolean }) {
   const { status } = useAccount();
-  const instagram = useInstagram();
+  const embedded = useInAppBrowser();
   const support = useSyncExternalStore(subscribe, browserSupport, () => "calendar");
   const [time, setTime] = useState("19:00");
-  const [saved, setSaved] = useState<Schedule | null>(null);
+  const [saved, setSaved] = useState<(Schedule & { thisDevice?: boolean }) | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const eligible = !!publicKey && (preview || status === "signedIn");
-  const canPush = eligible && support === "push" && !instagram;
+  const canPush = eligible && support === "push" && !embedded;
   const needsInstall = !!publicKey && support === "install";
 
   useEffect(() => {
@@ -61,7 +70,8 @@ export function PracticeReminder({ publicKey, preview }: { publicKey: string | n
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch("/api/reminders", { cache: "no-store", signal: controller.signal });
+        const device = await deviceFingerprint().catch(() => "");
+        const response = await fetch("/api/reminders", { headers: { "X-Bia-Device": device }, cache: "no-store", signal: controller.signal });
         if (!response.ok) throw new Error();
         const schedule: Schedule | null = await response.json();
         if (controller.signal.aborted) return;
@@ -99,7 +109,7 @@ export function PracticeReminder({ publicKey, preview }: { publicKey: string | n
       }
       if (!response.ok) throw new Error();
       if (action === "test") {
-        setMessage("Test scheduled. Lock your phone or close Bia now. Look for an alert in about 10 seconds.");
+        setMessage("Test scheduled in 10 seconds. This only checks this device. Tap Save on this device to update daily reminders.");
         return;
       }
       setSaved(await response.json());
@@ -122,7 +132,7 @@ export function PracticeReminder({ publicKey, preview }: { publicKey: string | n
       <div>
         <h2 className="font-extrabold">Daily practice reminder</h2>
         <p className="text-sm text-ink-muted">
-          {instagram ? "Tap ••• in Instagram and open Bia in Chrome or Safari to set up reminders."
+          {embedded ? "Use the app menu to open Bia in Chrome or Safari to set up reminders."
             : needsInstall ? "For daily notifications, add Bia to your Home Screen first."
             : canPush ? "Choose a time and allow notifications. You’ll get a daily reminder even when Bia is closed. Tap it to practice."
             : "Choose a time for five minutes of Farsi each day."}
@@ -130,9 +140,12 @@ export function PracticeReminder({ publicKey, preview }: { publicKey: string | n
       </div>
       {needsInstall && <IPhoneReminderGuide expanded preview={preview} saved={!!saved} />}
       {eligible && saved && (
-        <p className="text-sm font-bold text-success-ink">Daily push is on at {saved.time} ({saved.timeZone.replaceAll("_", " ")}).</p>
+        <p className="text-sm font-bold text-success-ink">Reminder saved for {saved.time} ({saved.timeZone.replaceAll("_", " ")}).</p>
       )}
-      {!instagram && (
+      {eligible && saved?.thisDevice === false && (
+        <p role="alert" className="text-sm font-bold">This device doesn’t match your saved reminder. Open Bia on the device you want to use and tap Save on this device.</p>
+      )}
+      {!embedded && (
         <>
           {needsInstall && <h3 className="mt-1 font-extrabold">Or use your calendar</h3>}
           <label className="flex items-center justify-between gap-3 rounded-tile bg-surface-2 px-3 py-2 font-bold">
@@ -156,14 +169,14 @@ export function PracticeReminder({ publicKey, preview }: { publicKey: string | n
               : "One device per account. Saving here replaces your previous device. Signing out keeps reminders on."}
           </p>
         </>
-      ) : !instagram && publicKey && support === "push" && status === "signedOut" ? (
+      ) : !embedded && publicKey && support === "push" && status === "signedOut" ? (
         <p className="text-sm text-ink-muted">Sign in above for push notifications, or use your calendar for free.</p>
       ) : null}
       <p role="status" className="text-sm font-bold empty:hidden">{message}</p>
       {eligible && saved && (
         <Button variant="secondary" disabled={busy} onClick={() => changePush("remove")}>Turn off notifications</Button>
       )}
-      {!instagram && (
+      {!embedded && (
         <>
           <Button variant="secondary" disabled={!validTime(time) || busy || (eligible && loading)}
             onClick={() => { downloadCalendar(time); setMessage("Open the calendar file, save the series and check that alerts are on."); }}>

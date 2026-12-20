@@ -101,8 +101,15 @@ const RECORD = `
   return 1
 `;
 
+export class InvalidCourseEvent extends Error {}
+
 export async function recordStripeEvent(db: Redis, event: Stripe.Event) {
   if (stripeMode() !== (event.livemode ? "live" : "test")) return;
+  // This Stripe account also serves other products. Only retry identifiable Bia events.
+  const invalid = () => {
+    const object = event.data.object as { metadata?: Stripe.Metadata | null };
+    if (object.metadata?.course === COURSE_ID) throw new InvalidCourseEvent();
+  };
   let action: "paid" | "pending" | "refunded" | "failed";
   let object: Stripe.Checkout.Session | Stripe.Charge;
   switch (event.type) {
@@ -112,7 +119,7 @@ export async function recordStripeEvent(db: Redis, event: Stripe.Event) {
     case "checkout.session.expired": {
       const session = event.data.object;
       if (session.mode !== "payment" || session.client_reference_id !== session.metadata?.buyer ||
-          session.currency !== "usd" || session.amount_subtotal !== COURSE_CENTS) return;
+          session.currency !== "usd" || session.amount_subtotal !== COURSE_CENTS) return invalid();
       object = session;
       action = event.type === "checkout.session.async_payment_failed" || event.type === "checkout.session.expired"
         ? "failed" : session.payment_status === "paid" ? "paid" : "pending";
@@ -122,7 +129,7 @@ export async function recordStripeEvent(db: Redis, event: Stripe.Event) {
         if (!session.automatic_tax?.enabled || session.automatic_tax.status !== "complete" ||
             !totals || totals.amount_discount !== 0 || (totals.amount_shipping ?? 0) !== 0 ||
             !Number.isSafeInteger(totals.amount_tax) || totals.amount_tax < 0 ||
-            session.amount_total !== COURSE_CENTS + totals.amount_tax) return;
+            session.amount_total !== COURSE_CENTS + totals.amount_tax) return invalid();
       }
       break;
     }
@@ -136,7 +143,7 @@ export async function recordStripeEvent(db: Redis, event: Stripe.Event) {
   }
   const { buyer, course, attempt } = object.metadata ?? {};
   const payment = typeof object.payment_intent === "string" ? object.payment_intent : object.payment_intent?.id;
-  if (course !== COURSE_ID || !buyer || !/^[a-f0-9]{64}$/.test(buyer) || !attempt) return;
-  if ((action === "paid" || action === "refunded") && !payment) return;
+  if (course !== COURSE_ID || !buyer || !/^[a-f0-9]{64}$/.test(buyer) || !attempt) return invalid();
+  if ((action === "paid" || action === "refunded") && !payment) return invalid();
   await db.eval(RECORD, [purchaseKey(buyer)], [action, attempt, payment ?? ""]);
 }

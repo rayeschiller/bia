@@ -18,6 +18,7 @@ export type SyncStatus = "syncing" | "synced" | "error";
 
 export interface SyncOptions {
   store: ProgressStore;
+  scope?: string;
   onStatus?: (status: SyncStatus) => void;
   fetch?: typeof fetch;
   endpoint?: string;
@@ -42,6 +43,7 @@ function withoutMeta(raw: unknown): Progress | null {
 
 export function startSync(opts: SyncOptions): SyncHandle {
   const { store, endpoint = "/api/progress", debounceMs = 1500 } = opts;
+  const headers = { "X-Bia-Account": opts.scope ?? "" };
   const doFetch = opts.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
   const target = opts.target === undefined ? (typeof window !== "undefined" ? window : null) : opts.target;
   const isHidden = opts.isHidden ?? (() => typeof document !== "undefined" && document.visibilityState === "hidden");
@@ -62,7 +64,7 @@ export function startSync(opts: SyncOptions): SyncHandle {
     try {
       const res = await doFetch(endpoint, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: { ...headers, "Content-Type": "application/json" },
         body: JSON.stringify(store.getSnapshot()),
         keepalive,
       });
@@ -79,7 +81,7 @@ export function startSync(opts: SyncOptions): SyncHandle {
     pulling = true;
     status("syncing");
     try {
-      const res = await doFetch(endpoint, { method: "GET", cache: "no-store" });
+      const res = await doFetch(endpoint, { method: "GET", headers, cache: "no-store" });
       if (!res.ok) throw new Error(`GET ${res.status}`);
       const remote = withoutMeta(await res.json());
       if (stopped) return;

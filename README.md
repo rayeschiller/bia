@@ -22,7 +22,7 @@ Note: `next/font/google` downloads Vazirmatn and Nunito at build time, so the bu
 
 Signing in is optional. Without the env vars below the app is local-only (progress in `localStorage`), the sign-in UI is hidden, and `npm run build` needs none of them. With them, learners can **Continue with Google** (Settings → Account, or the nudge after a lesson) and their progress syncs across devices.
 
-How it works: Auth.js v5 (`next-auth@beta`) with Google, JWT session in an httpOnly cookie, no database adapter. Progress is stored in Upstash Redis under `bia:progress:<googleSub>` (Progress JSON + `updatedAt`) via `GET/PUT /api/progress`. On load the client merges local and cloud progress (`src/lib/progress/merge.ts`), then pushes changes (debounced, flushed when the app is hidden). Signing out keeps progress on the device.
+How it works: Auth.js v5 (`next-auth@beta`) with Google, JWT session in an httpOnly cookie, no database adapter. Progress is stored in Upstash Redis under `bia:progress:<googleSub>` (Progress JSON + `updatedAt`) via `GET/PUT /api/progress`. On load the client merges local and cloud progress (`src/lib/progress/merge.ts`), then pushes changes (debounced, flushed when the app is hidden). Each account has a separate local cache. Signing out returns to guest progress. Confirm the import prompt only for your own guest or legacy progress. After upgrading, reload older tabs to pick up the account header required by the sync API.
 
 What the owner must configure:
 

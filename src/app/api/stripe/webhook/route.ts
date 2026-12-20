@@ -1,4 +1,4 @@
-import { billingConfig, recordStripeEvent, stripeClient } from "@/lib/server/billing";
+import { InvalidCourseEvent, billingConfig, recordStripeEvent, stripeClient } from "@/lib/server/billing";
 import { getKV } from "@/lib/server/progressStore";
 
 export async function POST(req: Request) {
@@ -16,9 +16,13 @@ export async function POST(req: Request) {
   try {
     await recordStripeEvent(db, event);
     return Response.json({ received: true });
-  } catch {
+  } catch (err) {
+    if (err instanceof InvalidCourseEvent) {
+      console.error("Bia payment validation failed", event.id, event.type);
+      return new Response("Payment requires review", { status: 503 });
+    }
     // Stripe retries on non-2xx. Do not log the event, which includes customer details.
-    console.error("Bia payment update failed");
+    console.error("Bia payment update failed", event.id, event.type);
     return new Response("Temporary storage failure", { status: 503 });
   }
 }

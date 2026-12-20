@@ -13,9 +13,11 @@ export async function GET(request: Request) {
   if (!db || !config) return new Response("Push unavailable", { status: 503 });
   try {
     const counts = await deliverReminders(db, config);
+    if (counts.sent || counts.expired) console.info("Practice delivery", counts);
     if (counts.failed) console.error("Practice notifications failed", counts.failed);
     return Response.json(counts, { headers: { "Cache-Control": "no-store" } });
   } catch {
+    console.error("Practice scheduler failed");
     return new Response("Could not load reminders", { status: 503 });
   }
 }

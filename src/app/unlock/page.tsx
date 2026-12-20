@@ -18,6 +18,7 @@ export default async function UnlockPage({ searchParams }: PageProps<"/unlock">)
   const access = await courseAccess();
   const ready = Boolean(billingConfig());
   const testMode = stripeMode() === "test";
+  const support = process.env.BIA_SUPPORT_EMAIL?.trim();
   const remaining = path.slice(FREE_UNITS);
   const unlocked = hasFullAccess(access);
   const waiting = access === "pending" || (access === "free" && checkout === "return");
@@ -77,6 +78,11 @@ export default async function UnlockPage({ searchParams }: PageProps<"/unlock">)
             {!ready && <p role="status" className="font-bold text-ink-muted">Purchases are currently unavailable.</p>}
             <p className="border-t border-border pt-3 text-sm text-ink-muted">Units 1–5, review of free lessons and practice reminders stay free.</p>
           </>
+        )}
+        {support && /^[^\s@?]+@[^\s@?]+\.[^\s@?]+$/.test(support) && (
+          <p className="text-sm">Paid but still locked? Check your Google account, then{" "}
+            <a className="font-bold underline" href={`mailto:${support}?subject=Bia%20purchase`}>contact support</a>
+            {" "}with your receipt number. Please don’t send card details.</p>
         )}
       </Card>
       <h2 className="mb-2 text-lg font-black">Inside the course</h2>

@@ -111,3 +111,20 @@ describe("createProgressStore", () => {
     unsub();
   });
 });
+
+it("separates account caches, importing guest work only by consent", () => {
+  const storage = memoryStorage();
+  const store = createProgressStore(storage);
+  store.update(p => ({ ...p, xp: 10 }));
+  store.selectAccount("a");
+  expect(store.getSnapshot().xp).toBe(0);
+  store.update(p => ({ ...p, xp: 30 }));
+  store.selectAccount(null);
+  expect(store.getSnapshot().xp).toBe(10);
+  store.selectAccount("b", true);
+  expect(store.getSnapshot().xp).toBe(10);
+  store.selectAccount(null);
+  expect(store.getSnapshot().xp).toBe(0);
+  store.selectAccount("a");
+  expect(store.getSnapshot().xp).toBe(30);
+});

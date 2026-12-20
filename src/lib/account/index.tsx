@@ -42,35 +42,45 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       .catch(() => null)
       .then((me) => {
         if (cancelled) return;
+        if (me?.user?.scope) {
+          const guest = store.getSnapshot();
+          const hasWork = guest.xp || guest.completedLessons.length || Object.keys(guest.review).length;
+          const importGuest = !!hasWork && window.confirm(
+            `Add the progress saved in this browser to ${me.user.email ?? "your Google account"}? Cancel to keep it separate.`
+          );
+          store.selectAccount(me.user.scope, importGuest);
+        }
         setUser(me?.user ?? null);
         setStatus(!me?.enabled ? "disabled" : me.user ? "signedIn" : "signedOut");
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [store]);
 
   useEffect(() => {
-    if (status !== "signedIn") return;
-    const handle = startSync({ store, onStatus: setSync });
+    if (status !== "signedIn" || !user?.scope) return;
+    const handle = startSync({ store, scope: user.scope, onStatus: setSync });
     syncRef.current = handle;
     return () => {
       handle.stop();
       syncRef.current = null;
       setSync(null);
     };
-  }, [status, store]);
+  }, [status, store, user]);
 
   const signOut = useCallback(async () => {
-    syncRef.current?.flush();
+    syncRef.current?.stop();
     try {
       await signOutOfGoogle();
     } catch {
-      // Cookie may survive; the next /api/me check will tell.
+      window.location.reload();
+      return;
     }
+    store.selectAccount(null);
     setUser(null);
-    setStatus("signedOut"); // progress stays on this device
-  }, []);
+    setStatus("signedOut");
+  }, [store]);
 
   const value = useMemo(() => ({ status, user, sync, signOut }), [status, user, sync, signOut]);
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;

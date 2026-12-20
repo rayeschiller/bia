@@ -12,7 +12,7 @@ export type StoredProgress = Progress & { updatedAt: string };
 /** Minimal surface we use (lets tests pass an in-memory fake). */
 export interface KV {
   get<T>(key: string): Promise<T | null>;
-  set(key: string, value: unknown): Promise<unknown>;
+  eval(script: string, keys: string[], args: string[]): Promise<unknown>;
 }
 
 let client: Redis | null | undefined;
@@ -39,10 +39,22 @@ export async function readProgress(kv: KV, sub: string): Promise<StoredProgress 
   return { ...stripMeta(normalizeProgress(data)), updatedAt };
 }
 
-export async function writeProgress(kv: KV, sub: string, p: Progress, now = new Date()): Promise<StoredProgress> {
+// Compare and set atomically. Advance the version even within the same millisecond.
+const SAVE = `
+  local current = redis.call("GET", KEYS[1])
+  if current then
+    local version = cjson.decode(current).updatedAt or "1970-01-01T00:00:00.000Z"
+    if version ~= ARGV[1] then return 0 end
+  elseif ARGV[1] ~= "" then return 0 end
+  redis.call("SET", KEYS[1], ARGV[2])
+  return 1
+`;
+
+export async function writeProgress(kv: KV, sub: string, p: Progress, previous: string | undefined) {
+  const now = new Date(Math.max(Date.now(), (Date.parse(previous ?? "") || 0) + 1));
   const record: StoredProgress = { ...stripMeta(p), updatedAt: now.toISOString() };
-  await kv.set(progressKey(sub), JSON.stringify(record));
-  return record;
+  const saved = await kv.eval(SAVE, [progressKey(sub)], [previous ?? "", JSON.stringify(record)]);
+  return saved === 1 ? record : null;
 }
 
 /** Drop transport metadata so it never leaks into Progress. */

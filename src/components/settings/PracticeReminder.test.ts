@@ -42,6 +42,8 @@ it("keeps push controls available from the Home Screen and on Android", () => {
 
 it("directs Instagram visitors to a browser and skips sign-in in private previews", () => {
   const instagram = render("iPhone Instagram");
+  expect(render("Android musical_ly TikTok")).toContain("open Bia in Chrome or Safari");
+  expect(render("iPhone FBAN/FBIOS")).not.toContain('type="time"');
   expect(instagram).toContain("open Bia in Chrome or Safari");
   expect(instagram).not.toContain('type="time"');
   expect(render("iPhone", { preview: true })).not.toContain("Google");

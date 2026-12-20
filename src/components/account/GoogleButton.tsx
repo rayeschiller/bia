@@ -3,7 +3,7 @@
 import { useFormStatus } from "react-dom";
 import { signInWithGoogle } from "@/app/actions/auth";
 import { cn } from "@/lib/cn";
-import { useInstagram } from "./InstagramNotice";
+import { useInAppBrowser } from "./InstagramNotice";
 
 /** Google's multicolour "G" mark (official colours, unmodified). */
 export function GoogleG() {
@@ -38,8 +38,8 @@ function SubmitButton({ className }: { className?: string }) {
 
 /** "Continue with Google": a form posting to a server action, so it works before hydration too. */
 export function GoogleButton({ redirectTo = "/settings", className }: { redirectTo?: string; className?: string }) {
-  const instagram = useInstagram();
-  if (instagram) return <p className="text-sm font-bold">Open Bia in Safari or Chrome to sign in with Google.</p>;
+  const embedded = useInAppBrowser();
+  if (embedded) return <p className="text-sm font-bold">Open Bia in Safari or Chrome to sign in with Google.</p>;
   return (
     <form action={signInWithGoogle.bind(null, redirectTo)} className="w-full">
       <SubmitButton className={className} />

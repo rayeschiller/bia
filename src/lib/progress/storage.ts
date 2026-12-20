@@ -49,10 +49,10 @@ function readVersion(storage: KeyValueStorage): number {
 }
 
 /** Never throws. Missing, invalid or partial data is merged with defaults. */
-export function loadProgress(storage: KeyValueStorage | null = browserStorage()): Progress {
+export function loadProgress(storage: KeyValueStorage | null = browserStorage(), key = STORAGE_KEY): Progress {
   if (!storage) return defaultProgress();
   try {
-    const text = storage.getItem(STORAGE_KEY);
+    const text = storage.getItem(key);
     if (!text) return defaultProgress();
     return normalizeProgress(migrate(JSON.parse(text), readVersion(storage)));
   } catch {
@@ -61,10 +61,10 @@ export function loadProgress(storage: KeyValueStorage | null = browserStorage())
 }
 
 /** Returns false if the write failed (quota exceeded, storage blocked). */
-export function saveProgress(p: Progress, storage: KeyValueStorage | null = browserStorage()): boolean {
+export function saveProgress(p: Progress, storage: KeyValueStorage | null = browserStorage(), key = STORAGE_KEY): boolean {
   if (!storage) return false;
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(p));
+    storage.setItem(key, JSON.stringify(p));
     storage.setItem(SCHEMA_KEY, String(SCHEMA_VERSION));
     return true;
   } catch {

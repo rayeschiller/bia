@@ -5,17 +5,17 @@ import { Card } from "@/components/ui/Card";
 
 const subscribe = () => () => {};
 
-export function useInstagram() {
-  return useSyncExternalStore(subscribe, () => /Instagram/i.test(navigator.userAgent), () => false);
+export function useInAppBrowser() {
+  return useSyncExternalStore(subscribe, () => /Instagram|TikTok|musical_ly|BytedanceWebview|FBAN|FBAV/i.test(navigator.userAgent), () => false);
 }
 
 export function InstagramNotice() {
-  const instagram = useInstagram();
-  if (!instagram) return null;
+  const embedded = useInAppBrowser();
+  if (!embedded) return null;
   return (
     <Card className="mt-4 text-sm">
-      <p className="font-extrabold">Visiting from Instagram?</p>
-      <p className="mt-1 text-ink-muted">Tap ••• and open Bia in Safari or Chrome to sign in, buy lessons or set reminders. Progress you make inside Instagram won’t transfer to another browser.</p>
+      <p className="font-extrabold">Open in Safari or Chrome before starting</p>
+      <p className="mt-1 text-ink-muted">Use the app menu to open Bia in your browser for Google sign-in, purchases and reminders. Progress saved here won’t transfer between browsers.</p>
     </Card>
   );
 }

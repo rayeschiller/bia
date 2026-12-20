@@ -3,6 +3,7 @@
  * CDN-cached). If that fails, falls back to the browser's own Persian voice when
  * it has one. Audio is a nicety: it never throws.
  */
+let playback = 0;
 let player: HTMLAudioElement | null = null;
 
 export function audioUrl(text: string): string {
@@ -11,6 +12,7 @@ export function audioUrl(text: string): string {
 
 export function speak(text: string, opts: { rate?: number } = {}): void {
   if (typeof window === "undefined") return;
+  const request = ++playback;
   const rate = opts.rate ?? 1;
   try {
     window.speechSynthesis?.cancel();
@@ -19,6 +21,7 @@ export function speak(text: string, opts: { rate?: number } = {}): void {
     player.src = audioUrl(text);
     player.playbackRate = rate; // browsers keep pitch when slowing down
     player.play().catch((err: unknown) => {
+      if (request !== playback) return; // A newer tap interrupted this clip.
       // NotAllowedError = autoplay blocked before any tap; stay quiet, the speaker button still works.
       if (err instanceof DOMException && err.name === "NotAllowedError") return;
       speakWithBrowserVoice(text, rate);

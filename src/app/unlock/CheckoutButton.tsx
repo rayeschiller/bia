@@ -2,15 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useInstagram } from "@/components/account/InstagramNotice";
+import { useInAppBrowser } from "@/components/account/InstagramNotice";
 import { Button } from "@/components/ui/Button";
 import { COURSE_PRICE } from "@/lib/course";
 
 export function CheckoutButton({ testMode }: { testMode: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const instagram = useInstagram();
-  if (instagram) return null;
+  const embedded = useInAppBrowser();
+  if (embedded) return null;
 
   const start = async () => {
     setBusy(true);
@@ -45,7 +45,7 @@ export function ConfirmingPayment() {
     <div role="status">
       <h2 className="text-xl font-black">Checking your payment</h2>
       <p className="my-2 text-ink-muted">Some payments take longer. You can keep practicing and check back here. Please don’t pay again.</p>
-      <Button variant="secondary" onClick={() => window.location.replace("/unlock")}>Check purchase</Button>
+      <Button variant="secondary" onClick={() => router.refresh()}>Check purchase</Button>
     </div>
   );
 }

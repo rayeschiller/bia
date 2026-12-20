@@ -84,7 +84,7 @@ export function AccountCard({ owner }: { owner: "owner" | "verify" | null }) {
       >
         {leaving ? "Signing out…" : "Sign out"}
       </Button>
-      <p className="text-xs text-ink-muted">Signing out keeps your progress on this device.</p>
+      <p className="text-xs text-ink-muted">Sign back in with this Google account to see your saved progress.</p>
     </Card>
   );
 }

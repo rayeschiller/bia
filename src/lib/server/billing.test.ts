@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateVAPIDKeys, sendNotification } from "web-push";
 import { send } from "@vercel/queue";
 import { COURSE_ID } from "../course";
-import { deliverReminders, readReminder, removeReminder, saveReminder } from "./reminders";
+import { deliverReminders, readReminder, removeReminder, saveReminder, scheduleBackup } from "./reminders";
 import { buyerId, courseAccess, freeAccess, grantKey, hasFullAccess, ownerStatus, purchaseKey } from "./access";
 import { billingConfig, checkout, stripeClient } from "./billing";
 import { getKV } from "./progressStore";
@@ -214,8 +214,8 @@ describe("one-time Stripe Checkout", () => {
     const type = "checkout.session.completed";
     expect((await event(type, session, false, "invalid")).status).toBe(400);
     await event(type, session, true);
-    await event(type, { ...session, metadata: { ...metadata, course: "other" } });
-    await event(type, { ...session, amount_total: 1 });
+    expect((await event(type, { ...session, metadata: { ...metadata, course: "other" } })).status).toBe(200);
+    expect((await event(type, { ...session, amount_total: 1 })).status).toBe(503);
     await event(type, { ...session, client_reference_id: "another" });
     await event(type, { ...session, currency: "eur" });
     await event("charge.refunded", { ...session, refunded: false });
@@ -256,6 +256,19 @@ describe.runIf(socket)("Redis payment and scheduler transitions", () => {
       const commands = body as unknown[][];
       return (Array.isArray(commands[0]) ? commands.map(execute) : execute(commands)) as UpstashResponse<T>;
     },
+  });
+
+  it("protects progress against stale Redis writes", async () => {
+    const { writeProgress, readProgress } = await vi.importActual<typeof import("./progressStore")>("./progressStore");
+    const { defaultProgress } = await import("../progress/core");
+    const id = randomUUID();
+    const first = await writeProgress(db, id, defaultProgress(), undefined);
+    expect(first).toBeTruthy();
+    expect(await writeProgress(db, id, defaultProgress(), undefined)).toBeNull();
+    const next = await writeProgress(db, id, { ...defaultProgress(), xp: 20 }, first!.updatedAt);
+    expect(next).toBeTruthy();
+    expect(await writeProgress(db, id, defaultProgress(), first!.updatedAt)).toBeNull();
+    expect((await readProgress(db, id))?.xp).toBe(20);
   });
 
   it("gives free access only to the verified recipient, then revokes it independently of payments", async () => {
@@ -466,6 +479,32 @@ describe.runIf(socket)("Redis payment and scheduler transitions", () => {
     await saveReminder(db, buyer, input, now);
     await removeReminder(db, buyer);
     expect(await readReminder(db, buyer)).toBeNull();
+  });
+
+  it("backs up 7 PM Pacific, checks the phone and reschedules across DST without duplicate alerts", async () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("BIA_WEB_PUSH", "1");
+    const id = buyerId(randomUUID());
+    const vapid = { ...generateVAPIDKeys(), subject: origin };
+    const endpoint = "https://web.push.apple.com/fixture";
+    const input = { time: "19:00", timeZone: "America/Los_Angeles", subscription: { endpoint, keys: { auth: "fake", p256dh: "fake" } } };
+    const due = Date.parse("2026-11-01T02:00Z");
+    const clock = vi.spyOn(Date, "now").mockReturnValue(due - 60000);
+    try {
+      await saveReminder(db, id, input);
+      expect(await readReminder(db, id, "")).toMatchObject({ thisDevice: false });
+      expect(await readReminder(db, id, createHash("sha256").update(endpoint).digest("hex"))).toMatchObject({ thisDevice: true });
+      expect(send).toHaveBeenCalledWith("bia-daily-practice", { due }, expect.objectContaining({ delaySeconds: 62 }));
+      await Promise.all([deliverReminders(db, vapid, due), deliverReminders(db, vapid, due + 2000)]);
+      expect(sendNotification).toHaveBeenCalledOnce();
+      await scheduleBackup(db, due + 2000);
+      expect(send).toHaveBeenLastCalledWith("bia-daily-practice", { due: due + 25 * 3600000 }, expect.anything());
+      await removeReminder(db, id);
+      await scheduleBackup(db);
+      expect(send).toHaveBeenCalledTimes(2);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it("limits the preview to two queued days, isolates devices and honors cancellation", async () => {

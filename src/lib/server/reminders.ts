@@ -1,4 +1,4 @@
-import { createECDH, randomUUID } from "node:crypto";
+import { createHash, createECDH, randomUUID } from "node:crypto";
 import { Temporal } from "@js-temporal/polyfill";
 import type { Redis } from "@upstash/redis";
 import { sendNotification, type PushSubscription } from "web-push";
@@ -67,9 +67,32 @@ export function parseReminder(value: unknown): Reminder | null {
   }
 }
 
-export async function readReminder(db: Redis, id: string) {
+export async function readReminder(db: Redis, id: string, device?: string) {
   const value = await db.hget<StoredReminder>(record(id), "data");
-  return value ? { time: value.time, timeZone: value.timeZone } : null;
+  if (!value) return null;
+  const schedule = { time: value.time, timeZone: value.timeZone };
+  if (device === undefined) return schedule;
+  const fingerprint = createHash("sha256").update(value.subscription.endpoint).digest("hex");
+  return { ...schedule, thisDevice: fingerprint === device };
+}
+
+// A delayed wake-up can run alongside cron. Neither the queue nor its logs need
+// a subscription or a learner ID. Redis decides which reminders are still due.
+export async function scheduleBackup(db: Redis, now = Date.now()) {
+  if (process.env.VERCEL_ENV !== "production" || process.env.BIA_WEB_PUSH !== "1") return;
+  const score = await db.eval(
+    'local first = redis.call("ZRANGE", KEYS[1], 0, 0, "WITHSCORES"); return first[2]',
+    [queue()], [],
+  );
+  if (score == null) return;
+  const due = Number(score);
+  const wake = Math.max(due, Math.ceil((now + 1000) / 60000) * 60000);
+  const { send } = await import("@vercel/queue");
+  await send("bia-daily-practice", { due }, {
+    delaySeconds: Math.ceil((wake - now) / 1000) + 2,
+    retentionSeconds: 3 * 86400,
+    idempotencyKey: `practice-${wake}`,
+  });
 }
 
 export async function saveReminder(db: Redis, id: string, reminder: Reminder, now = Date.now()) {
@@ -93,6 +116,7 @@ export async function saveReminder(db: Redis, id: string, reminder: Reminder, no
     tx.expireat(record(id), Math.ceil(second / 1000) + 3600).expire(queue(), 3 * 86400);
   }
   await tx.exec();
+  await scheduleBackup(db).catch(() => console.error("Practice backup scheduling failed"));
 }
 
 export async function removeReminder(db: Redis, id: string) {

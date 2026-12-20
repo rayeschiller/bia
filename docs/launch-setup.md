@@ -14,6 +14,7 @@ Use the existing Stripe account’s test environment for validation. The Stripe 
 | `STRIPE_PRICE_ID` | The one-time Price ID from the Bia product in this environment. |
 | `STRIPE_SECRET_KEY` | Prefer a [restricted server key](https://docs.stripe.com/keys) with Checkout Sessions write and Products and Prices read access. Use a test key locally and in preview. Only Vercel production accepts a live key. |
 | `STRIPE_WEBHOOK_SECRET` | Signing secret for the exact endpoint in the same Stripe environment. The CLI listener has its own signing secret. |
+| `BIA_SUPPORT_EMAIL` | Public support address shown on the unlock page. Set a monitored inbox before enabling checkout. |
 | `BIA_OWNER_EMAIL` | The course owner's exact, verified Google sign-in email. Set this as a server-side secret in Production only. Leave it unset to disable owner tools. |
 
 ### Complimentary access
@@ -60,7 +61,16 @@ Only a verified paid webhook grants access. The return page refreshes the stored
 4. Test delayed success and failure, duplicate delivery and a full refund. Refresh the paid lesson after a refund. It should return to the purchase page. Verify a second account cannot see the first account’s purchase.
 5. When ready for a separately approved production rollout, configure the corresponding live secrets and webhook on the final domain. Never copy test purchases into production.
 
+### Payment recovery
+
+Alert on failed Stripe webhook deliveries and the log message `Bia payment validation failed`. Use the logged Stripe event ID to investigate. Check the course, buyer, mode, price and tax against the original session before replaying. Retrying unchanged invalid data will fail again. Reconcile paid sessions with course access before asking anyone to try checkout again.
+
 ## Daily practice
+
+The ten-second test bypasses daily scheduling. To test production scheduling on an iPhone, use the installed Home Screen app, select a time a few minutes ahead, save on this device, then lock the phone. Check for one alert and restore the preferred time. A second save after a successful delivery on the same local date will still respect the daily limit.
+
+Confirm Vercel lists the minute cron for `/api/cron/practice` and the `bia-daily-practice` queue trigger for `/api/queues/daily`. Production saves start a delayed backup wake-up for the earliest due reminder. The callback schedules the next wake-up, and Redis prevents double sends when cron overlaps. This adds queue usage. Existing users can save again to start the backup. Watch for `Practice backup scheduling failed`, `Practice scheduler failed` and `Practice notifications failed`. A successful push request means the push provider accepted the message. Check phone delivery separately.
+
 
 **Send test in 10 seconds** schedules one notification and leaves the daily schedule unchanged. Close Bia or lock the device after tapping it. Each device can request one test every 30 seconds.
 

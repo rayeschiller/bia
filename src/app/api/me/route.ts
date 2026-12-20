@@ -1,3 +1,4 @@
+import { progressScope } from "@/lib/server/progressScope";
 import { auth } from "@/auth";
 import type { MeResponse } from "@/lib/account/types";
 import { isSyncEnabled } from "@/lib/server/env";
@@ -11,7 +12,7 @@ export async function GET() {
   if (body.enabled) {
     try {
       const u = (await auth())?.user;
-      if (u?.id) body.user = { name: u.name ?? null, email: u.email ?? null, image: u.image ?? null };
+      if (u?.id) body.user = { scope: progressScope(u.id), name: u.name ?? null, email: u.email ?? null, image: u.image ?? null };
     } catch {
       // Bad/expired cookie or misconfiguration: treat as signed out.
     }

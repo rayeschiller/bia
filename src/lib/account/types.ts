@@ -6,6 +6,7 @@ export interface MeResponse {
 }
 
 export interface AccountUser {
+  scope: string;
   name: string | null;
   email: string | null;
   image: string | null;

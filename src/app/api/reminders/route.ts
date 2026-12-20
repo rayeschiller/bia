@@ -36,7 +36,7 @@ async function handle(req: Request) {
   if (!sub) return json(null, 401);
   const id = buyerId(sub);
   try {
-    if (req.method === "GET") return json(await readReminder(db, id));
+    if (req.method === "GET") return json(await readReminder(db, id, req.headers.get("X-Bia-Device") ?? ""));
     if (req.method === "DELETE") {
       await removeReminder(db, id);
       return json(null);
